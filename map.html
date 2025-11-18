@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>خريطة مخطط المشارف - ملء الشاشة</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css"/>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #004d99; --secondary: #ffc400; --text-light: #ffffff;
+            --success: #28a745; --warning: #ffc107; --danger: #dc3545;
+        }
+        *{margin:0;padding:0;box-sizing:border-box;font-family:'Cairo',sans-serif}
+        body, html {
+            height: 100%; 
+            overflow: hidden; 
+        }
+        #map {
+            height: 100vh; 
+            width: 100vw; 
+            position: absolute; 
+            top: 0; left: 0;
+            z-index: 1;
+        }
+        
+        /* ====== تنسيقات الشعار الجديد ====== */
+        .map-logo {
+            position: fixed; 
+            z-index: 2000; 
+            max-width: 200px;
+            object-fit: contain;
+        }
+        
+        /* الشعار في الزاوية العلوية اليمنى (تم تكبير الارتفاع) */
+        #logo-top-right {
+            top: 10px;
+            right: 10px;
+            height: 120px; 
+        }
+        
+        /* الشعار في الزاوية السفلية اليسرى (تم تعديل الحجم وإضافة خلفية) */
+        #logo-bottom-left {
+            bottom: 15px; 
+            left: 15px; 
+            height: 100px; 
+            width: 200px; 
+            background-color: rgba(255, 255, 255, 0.8); 
+            padding: 5px;
+            border-radius: 5px;
+        }
+        /* ================================== */
+        
+        /* لتعديل اتجاه أدوات الرسم */
+        .leaflet-draw-toolbar, .leaflet-draw-actions {
+            direction: ltr;
+            text-align: left;
+        }
+        /* شريط الإدارة في أعلى الخريطة (تم تعديل الموقع لتفادي الشعار الأكبر) */
+        #adminBar {
+            position: fixed; 
+            top: 10px;
+            right: 250px; 
+            z-index: 2000;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        #adminStatus {
+            font-weight: bold;
+            color: var(--danger);
+        }
+        #loginBtn {
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 700;
+            transition: .3s;
+        }
+        #loginBtn:hover {
+            background: #003366;
+        }
+        /* تصميم المودال المستخدم للإدخال والتسجيل */
+        .modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.7);z-index:3000;backdrop-filter:blur(5px);justify-content:center;align-items:center}
+        .modal-content{background:#fff;max-width:95%;width:400px;border-radius:15px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.4); color:#343a40; min-width: 300px;} /* تم التعديل */
+        .modal-header{background:var(--primary);color:#fff;padding:1.5rem 1.8rem;display:flex;justify-content:space-between;align-items:center;font-size:1.2rem}
+        .modal-body{padding:25px 30px;max-height:80vh;overflow-y:auto;color:#343a40}
+        .close-modal{background:none;border:none;color:#fff;font-size:2.5rem;cursor:pointer;line-height:1}
+        .form-group{margin-bottom:18px}
+        label{display:block;margin-bottom:6px;font-weight:700;color:var(--primary)}
+        input,select{width:100%;padding:12px;border:1px solid #ced4da;border-radius:8px;font-size:1rem;transition:.3s;text-align:right}
+        .login-btn-modal{background:var(--primary);color:#fff;border:none;padding:14px 20px;border-radius:8px;cursor:pointer;width:100%;font-size:1.1rem;font-weight:bold;margin-top:15px}
+        .login-btn-modal:hover{background:#003366}
+        /* تصميم زر التواصل في البوب أب */
+        .contact-btn-popup{background:#25D366;color:#fff;padding:8px 15px;border-radius:5px;text-decoration:none;display:block;margin-top:10px;font-weight:600;text-align:center;}
+        .delete-btn-popup{background:var(--danger);color:#fff;padding:8px 15px;border:none;border-radius:5px;cursor:pointer;margin-top:10px;width:100%;font-weight:600;text-align:center;}
+
+        /* ====== تنسيقات الاستجابة الجديدة ====== */
+        @media (max-width: 992px) {
+            #adminBar {
+                top: 10px;
+                right: auto; 
+                left: 10px; 
+                padding: 8px;
+                gap: 8px;
+                font-size: 0.9rem;
+            }
+            #loginBtn {
+                padding: 6px 12px;
+                font-size: 0.9rem;
+            }
+            #logo-top-right {
+                top: 10px;
+                right: 10px;
+                height: 80px; 
+            }
+            #logo-bottom-left {
+                bottom: 10px; 
+                left: 10px; 
+                height: 70px; 
+                width: 150px; 
+            }
+        }
+        
+        @media (max-width: 576px) {
+            #adminBar {
+                left: 5px;
+                right: 5px;
+                top: 5px;
+                width: auto; 
+                justify-content: center; 
+                padding: 5px;
+            }
+            #adminStatus {
+                display: none; 
+            }
+            #logo-top-right {
+                display: none; 
+            }
+            #logo-bottom-left {
+                left: 50%;
+                transform: translateX(-50%); 
+                bottom: 5px;
+            }
+            .leaflet-popup-content {
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body onload="initMap()">
+
+    <img src="4.svg" alt="شعار شركتك" class="map-logo" id="logo-top-right">
+    
+    <img src="g42.svg" alt="شعار شركة زوايا مدينتي" class="map-logo" id="logo-bottom-left">
+
+    <div id="adminBar">
+        <span id="adminStatus">الوضع: غير مسجل دخول 🔒</span>
+        <button id="loginBtn" onclick="openModal('loginModal')">تسجيل الدخول</button>
+    </div>
+
+    <div id="map"></div>
+
+    <div id="loginModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>تسجيل دخول الإدارة</h2>
+                <button class="close-modal" onclick="closeModal('loginModal')">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>اسم المستخدم:</label>
+                    <input type="text" id="email" placeholder="أدخل اسم المستخدم"> </div>
+                <div class="form-group">
+                    <label>كلمة المرور:</label>
+                    <input type="password" id="password" placeholder="أدخل كلمة المرور"> </div>
+                <button class="login-btn-modal" onclick="login()">دخول لوحة التحكم</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="newPlotModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>إدخال بيانات القطعة الجديدة</h2>
+                <button class="close-modal" onclick="closeModal('newPlotModal')">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group"><label>رقم القطعة:</label><input type="text" id="plotNum" required></div>
+                <div class="form-group"><label>البلوك:</label><input type="text" id="plotBlock" required></div>
+                <div class="form-group"><label>المساحة (م²):</label><input type="number" id="plotArea" required></div>
+                <div class="form-group"><label>النوع:</label><input type="text" id="plotType" required></div>
+                <div class="form-group"><label>السعر الأساسي (بدون ضريبة):</label><input type="number" id="plotPrice" required></div>
+                <div class="form-group"><label>رابط واتساب مخصص (اختياري):</label><input type="url" id="plotWhatsappLink" placeholder="مثل: https://wa.me/966xxxxxxxxxx?text=مرحبا_أنا_مهتم" value=""></div>
+                <div class="form-group">
+                    <label>حالة القطعة:</label>
+                    <select id="plotStatus" required>
+                        <option value="available">متوفر للبيع</option>
+                        <option value="reserved">محجوز</option>
+                        <option value="sold">مباع</option>
+                    </select>
+                </div>
+                <button class="login-btn-modal" onclick="saveNewPlotData()">حفظ وإضافة القطعة</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="editPlotModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>تعديل بيانات القطعة</h2>
+                <button class="close-modal" onclick="closeModal('editPlotModal')">×</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editPlotId">
+                <div class="form-group"><label>رقم القطعة:</label><input type="text" id="editPlotNum" required></div>
+                <div class="form-group"><label>البلوك:</label><input type="text" id="editPlotBlock" required></div>
+                <div class="form-group"><label>المساحة (م²):</label><input type="number" id="editPlotArea" required></div>
+                <div class="form-group"><label>النوع:</label><input type="text" id="editPlotType" required></div>
+                <div class="form-group"><label>السعر الأساسي (بدون ضريبة):</label><input type="number" id="editPlotPrice" required></div>
+                <div class="form-group"><label>رابط واتساب مخصص (اختياري):</label><input type="url" id="editPlotWhatsappLink" placeholder="مثل: https://wa.me/966xxxxxxxxxx?text=مرحبا_أنا_مهتم"></div>
+                <div class="form-group">
+                    <label>حالة القطعة:</label>
+                    <select id="editPlotStatus" required>
+                        <option value="available">متوفر للبيع</option>
+                        <option value="reserved">محجوز</option>
+                        <option value="sold">مباع</option>
+                    </select>
+                </div>
+                <button class="login-btn-modal" onclick="saveEditedPlotData()">حفظ التعديلات</button>
+            </div>
+        </div>
+    </div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+    <script>
+        /* ====== CONSTS & DATA ====== */
+        const adminCredentials = {email:"admin",password:"12345"};
+        const localStorageKey = 'masharefPlotsData';
+        // **تم تحديث البيانات الأولية لإضافة حقل whatsapp**
+        const initialPlots = [
+            {id:1,number:"1",area:487,type:"تجاري",price:681800,tax:34090,total:715890,block:"1",status:"available",whatsapp:"",coordinates:[[24.4140,39.6900],[24.4145,39.6901],[24.4143,39.6906],[24.4138,39.6905]]},
+            {id:2,number:"2",area:390,type:"سكني",price:526500,tax:26325,total:552825,block:"1",status:"reserved",whatsapp:"",coordinates:[[24.4147,39.6908],[24.4150,39.6909],[24.4152,39.6914],[24.4149,39.6913]]}
+        ];
+
+        /* ====== DATA HELPERS ====== */
+        function loadPlotsData(){
+            const d = localStorage.getItem(localStorageKey);
+            if(d) return JSON.parse(d);
+            savePlotsData(initialPlots);
+            return initialPlots;
+        }
+        function savePlotsData(data){
+            localStorage.setItem(localStorageKey, JSON.stringify(data));
+        }
+        let plotsData = loadPlotsData();
+
+        /* ====== MODALS ====== */
+        function openModal(id){
+            document.getElementById(id).style.display='flex';
+        }
+        function closeModal(id){
+            document.getElementById(id).style.display='none';
+        }
+        window.onclick=e=>{if(e.target.classList.contains('modal'))closeModal(e.target.id)};
+
+        /* ====== LOGIN ====== */
+        let isLoggedIn = localStorage.getItem('isLoggedIn') === 'true'; // Keep admin status persistent
+        function updateAdminBar(){
+            const statusEl = document.getElementById('adminStatus');
+            const loginBtn = document.getElementById('loginBtn');
+            if(isLoggedIn){
+                statusEl.textContent = 'الوضع: مسجل دخول (إدارة) ✅';
+                statusEl.style.color = 'var(--success)';
+                loginBtn.textContent = 'تسجيل الخروج 🚪';
+                loginBtn.onclick = logout;
+            } else {
+                statusEl.textContent = 'الوضع: غير مسجل دخول 🔒';
+                statusEl.style.color = 'var(--danger)';
+                loginBtn.textContent = 'تسجيل الدخول';
+                loginBtn.onclick = ()=>openModal('loginModal');
+            }
+        }
+        function logout(){
+            isLoggedIn = false;
+            localStorage.setItem('isLoggedIn', 'false');
+            if(map){map.remove();map=null;} initMap();
+            updateAdminBar();
+            alert('✅ تم تسجيل الخروج.');
+        }
+
+        function login(){
+            const e = document.getElementById('email').value, p = document.getElementById('password').value;
+            if(e===adminCredentials.email && p===adminCredentials.password){
+                isLoggedIn=true; 
+                localStorage.setItem('isLoggedIn', 'true');
+                closeModal('loginModal');
+                alert('✅ تم تسجيل الدخول بنجاح! يمكن الآن الرسم والحذف والتعديل.');
+                if(map){map.remove();map=null;} initMap(); 
+                updateAdminBar();
+            }else{alert('❌ بيانات الدخول غير صحيحة.');}
+        }
+        
+        updateAdminBar();
+
+        /* ====== DELETE PLOT ====== */
+        function deletePlot(id){
+            if(!isLoggedIn){alert('❌ يجب تسجيل تسجيل الدخول.');return;}
+            const idx=plotsData.findIndex(p=>p.id===id);
+            if(idx===-1)return;
+            if(confirm(`⚠️ هل أنت متأكد من حذف القطعة رقم ${plotsData[idx].number}؟`)){
+                plotsData.splice(idx,1); savePlotsData(plotsData);
+                if(map){map.remove();map=null;} initMap();
+                alert('✅ تم الحذف.');
+            }
+        }
+
+        /* ====== EDIT PLOT (من الخريطة) ====== */
+        function openEditPlotModal(id){
+            if(!isLoggedIn){alert('❌ يجب تسجيل الدخول للتعديل.');return;}
+            const plot = plotsData.find(p => p.id === id);
+            if (!plot) return;
+
+            // Fill the modal fields
+            document.getElementById('editPlotId').value = id;
+            document.getElementById('editPlotNum').value = plot.number;
+            document.getElementById('editPlotBlock').value = plot.block;
+            document.getElementById('editPlotArea').value = plot.area;
+            document.getElementById('editPlotType').value = plot.type;
+            document.getElementById('editPlotPrice').value = plot.price;
+            document.getElementById('editPlotWhatsappLink').value = plot.whatsapp || ''; 
+            document.getElementById('editPlotStatus').value = plot.status;
+
+            // Close the popup and open the modal
+            map.closePopup(); 
+            openModal('editPlotModal');
+        }
+
+        function saveEditedPlotData(){
+            if(!isLoggedIn){alert('❌ خطأ في عملية التعديل.');return;}
+            
+            const id = parseInt(document.getElementById('editPlotId').value);
+            const plotIndex = plotsData.findIndex(p => p.id === id);
+            if (plotIndex === -1) {alert('❌ لم يتم العثور على القطعة.');return;}
+
+            // Get new values from edit modal
+            const num = document.getElementById('editPlotNum').value,
+                block = document.getElementById('editPlotBlock').value,
+                area = parseFloat(document.getElementById('editPlotArea').value),
+                type = document.getElementById('editPlotType').value,
+                price = parseFloat(document.getElementById('editPlotPrice').value),
+                status = document.getElementById('editPlotStatus').value,
+                whatsappLink = document.getElementById('editPlotWhatsappLink').value; 
+                
+            if(!num||!area||!price){alert('❌ أكمل الحقول المطلوبة.');return;}
+
+            const tax = price * .05, total = price + tax;
+
+            // Update plot data in array
+            plotsData[plotIndex].number = num;
+            plotsData[plotIndex].block = block;
+            plotsData[plotIndex].area = area;
+            plotsData[plotIndex].type = type;
+            plotsData[plotIndex].price = price;
+            plotsData[plotIndex].tax = tax;
+            plotsData[plotIndex].total = total;
+            plotsData[plotIndex].status = status;
+            plotsData[plotIndex].whatsapp = whatsappLink; 
+
+            savePlotsData(plotsData);
+            closeModal('editPlotModal');
+            
+            // Re-initialize map to redraw with new data
+            if(map){map.remove();map=null;} initMap();
+            
+            alert(`✅ تم تعديل بيانات القطعة رقم ${num} بنجاح!`);
+        }
+
+        /* ====== MAP & DRAW ====== */
+        let map=null, drawnItemsLayer=null, tempNewPlotCoords=null;
+        const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri',maxZoom:20});
+        const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM',maxZoom:20});
+
+        function initMap(){
+            if(map)return;
+            
+            map=L.map('map',{center:[24.414, 39.690],zoom:17,layers:[satellite]}); 
+            drawnItemsLayer=new L.FeatureGroup(); map.addLayer(drawnItemsLayer);
+
+            // Layer control
+            const baseMaps={"قمر صناعي":satellite,"الخريطة الافتراضية":osm};
+            L.control.layers(baseMaps,null,{position:'topleft'}).addTo(map);
+
+            // Draw control
+            if(isLoggedIn){
+                const drawControl=new L.Control.Draw({
+                    edit:{featureGroup:drawnItemsLayer},
+                    draw:{
+                        polygon:{shapeOptions:{color:'#0a3d62',fillOpacity:.4}},
+                        rectangle:{shapeOptions:{color:'#0a3d62',fillOpacity:.4}},
+                        circle:false,polyline:false,marker:false,circlemarker:false
+                    }
+                });
+                map.addControl(drawControl);
+                map.on(L.Draw.Event.CREATED,e=>{
+                    const layer=e.layer;
+                    tempNewPlotCoords=layer.getLatLngs();
+                    drawnItemsLayer.addLayer(layer);
+                    openModal('newPlotModal');
+                });
+            }
+
+            // Render saved plots
+            plotsData.forEach(pl=>{
+                const color=pl.status==='available'?'#00cc00':pl.status==='reserved'?'#ffaa00':'#cc0000';
+                const poly=L.polygon(pl.coordinates,{color,fillColor:color,fillOpacity:pl.status==='sold'?.3:.8,weight:3}).addTo(map);
+
+                // **منطق الرابط المخصص أو الافتراضي**
+                const whatsappHref = pl.whatsapp && pl.whatsapp.startsWith('http') 
+                    ? pl.whatsapp
+                    : `https://api.whatsapp.com/send/?phone=966508586688&text=السلام%20عليكم%20ورحمة%20الله%20وبركاته%2C%20أنا%20مهتم%20بالقطعة%20رقم%20${pl.number}%20في%20البلوك%20${pl.block}%20بمخطط%20المشارف`;
+                // **نهاية المنطق**
+                
+                poly.bindPopup(`<div style="text-align:right;min-width:250px">
+                    <h4 style="color:#004d99;margin-bottom:10px;font-weight:700">القطعة رقم ${pl.number} - البلوك ${pl.block}</h4>
+                    <p><strong>المساحة:</strong> ${pl.area} م²</p>
+                    <p><strong>النوع:</strong> ${pl.type}</p>
+                    <p style="font-weight:bold;color:${pl.status!=='sold'?'#28a745':'#dc3545'};font-size:1.1rem">السعر الإجمالي: ${pl.total.toLocaleString()} ريال</p>
+                    ${pl.status!=='sold'?`<a href="${whatsappHref}" target="_blank" class="contact-btn-popup">💬 التواصل لحجز هذه القطعة</a>`:'<p style="color:#dc3545;font-weight:bold">(هذه القطعة مباعة)</p>'}
+                    ${isLoggedIn?`
+                        <button onclick="openEditPlotModal(${pl.id})" class="delete-btn-popup" style="background:#004d99;margin-bottom:10px;">✏️ تعديل القطعة (للإدارة فقط)</button>
+                        <button onclick="deletePlot(${pl.id})" class="delete-btn-popup">🗑️ حذف القطعة (للإدارة فقط)</button>`:''}
+                </div>`);
+                
+                drawnItemsLayer.addLayer(poly);
+            });
+
+            // Set final zoom
+            const targetLat = 24.4140; 
+            const targetLng = 39.6900; 
+            const targetZoomLevel = 17;
+            map.setView([targetLat, targetLng], targetZoomLevel);
+        }
+
+        /* ====== SAVE NEW PLOT ====== */
+        function saveNewPlotData(){
+            if(!isLoggedIn||!tempNewPlotCoords){alert('❌ لا تملك صلاحية أو لم يتم الرسم.');return;}
+            const num=document.getElementById('plotNum').value,
+                block=document.getElementById('plotBlock').value,
+                area=parseFloat(document.getElementById('plotArea').value),
+                type=document.getElementById('plotType').value,
+                price=parseFloat(document.getElementById('plotPrice').value),
+                status=document.getElementById('plotStatus').value,
+                whatsappLink = document.getElementById('plotWhatsappLink').value; 
+
+            if(!num||!area||!price){alert('❌ أكمل الحقول المطلوبة.');return;}
+            const tax=price*.05, total=price+tax;
+            const newPlot={
+                id:plotsData.length?Math.max(...plotsData.map(p=>p.id))+1:1,
+                number:num,block,area,type,price,tax,total,status,whatsapp:whatsappLink, 
+                coordinates:tempNewPlotCoords[0].map(l=>[l.lat,l.lng])
+            };
+            plotsData.push(newPlot); savePlotsData(plotsData);
+            closeModal('newPlotModal');
+            if(map){map.remove();map=null;} initMap();
+            alert(`✅ تم إضافة القطعة رقم ${newPlot.number} بنجاح!`);
+            tempNewPlotCoords=null;
+        }
+    </script>
+</body>
+</html>
